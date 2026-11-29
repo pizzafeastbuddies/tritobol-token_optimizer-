@@ -13,7 +13,10 @@ differs (`<｜deepseek_image｜>` in the model checkpoint).
 
 # Bundled name lists
 
-`first_names.txt` and `last_names.txt` hold one capitalized name per line. The
-personal-data detector reads them to find `First Last` name pairs. Both lists
-are small starter lists written for tests and common names. To add a name, add
-a line to the file. They contain no real people's records.
+`first_names.txt`, `last_names.txt` and `family_names_first.txt` hold one
+capitalized name per line. The personal-data detector reads them to find
+`First Last` pairs and family-name-first pairs such as `Zhang Wei`.
+`family_names_first.txt` lists family names that are written first in China,
+Korea, Japan and Vietnam. All lists are small starter lists written for tests
+and common names. To add a name, add a line to the file. They contain no real
+people's records.

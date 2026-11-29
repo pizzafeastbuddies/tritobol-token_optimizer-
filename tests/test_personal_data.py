@@ -120,6 +120,52 @@ class PersonalDataTests(unittest.TestCase):
             [("PERSONAL_NAME", "Priya Patel"), ("PERSONAL_NAME", "Wei Ming Tan")],
         )
 
+    def test_names_in_capitals_are_detected(self) -> None:
+        self.assertEqual(
+            _spans("Ask JOHN SMITH today"), [("PERSONAL_NAME", "JOHN SMITH")]
+        )
+        self.assertEqual(
+            _spans("Ask ANNA M\u00dcLLER today"),
+            [("PERSONAL_NAME", "ANNA M\u00dcLLER")],
+        )
+        self.assertEqual(_spans("THE US AND UK"), [])
+        self.assertEqual(_spans("ACME LTD"), [])
+
+    def test_family_name_first_order_is_detected(self) -> None:
+        for name in (
+            "Zhang Wei", "Kim Jiho", "Sato Haruto", "Nguyen Minh", "Li Ming",
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    _spans(f"Ask {name} about it."), [("PERSONAL_NAME", name)]
+                )
+        self.assertEqual(
+            _spans("Ask ZHANG WEI today"), [("PERSONAL_NAME", "ZHANG WEI")]
+        )
+
+    def test_english_surname_words_do_not_match_family_first(self) -> None:
+        for text in ("King David", "Hong Kong", "Martin Luther King", "Park Lee"):
+            with self.subTest(text=text):
+                self.assertEqual(_spans(text), [])
+
+    def test_names_after_titles_dear_and_my_name_is(self) -> None:
+        cases = {
+            "Dr. Jane Whitfield said hi": "Jane Whitfield",
+            "Prof Alan Turing": "Alan Turing",
+            "Dear Priya,": "Priya",
+            "Dear Mr. Okonkwo,": "Okonkwo",
+            "Hello. My name is Tomasz Nowak.": "Tomasz Nowak",
+            "Dr. John Smith, Jr.": "John Smith",
+        }
+        for text, name in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(_spans(text), [("PERSONAL_NAME", name)])
+
+    def test_generic_greetings_are_not_names(self) -> None:
+        for text in ("Dear Team,", "Dear Sir,", "Dear God", "my name is bob"):
+            with self.subTest(text=text):
+                self.assertEqual(_spans(text), [])
+
     def test_common_words_and_places_are_not_names(self) -> None:
         for text in (
             "Mark my words.",
