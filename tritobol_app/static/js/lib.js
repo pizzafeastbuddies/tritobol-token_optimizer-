@@ -7,6 +7,7 @@ export const PROMPT_HISTORY_LIMIT = 50;
 const MAX_SAVED_PROMPT_CHARS = 200_000;
 export const DEFAULT_SETTINGS = Object.freeze({
   tokenizer: 'deepseek-v4.1-flash', budget: '', task_type: 'auto', sensitive_data: 'skip', protect_code_blocks: true,
+  personal_data: true,
 });
 
 export const formatInt = (n) => Number(n).toLocaleString('en-US');
@@ -82,6 +83,19 @@ export function sensitiveSummary(result) {
   }
   return { level: 'info', headline: `${formatInt(n)} credential-looking value(s) were replaced with [REDACTED]`,
     details: ['Only values matching the built-in patterns are replaced. Detection is incomplete: review the text before sharing it.'] };
+}
+
+// Personal data (emails, phone numbers, names) is replaced with tags unless the user switched it off or chose
+// "Do not scan". Only counts are shown here; the matched values never reach the UI.
+export function personalDataActive(options) {
+  return options.personal_data !== false && options.sensitive_data !== 'off';
+}
+
+export function personalSummary(result) {
+  const n = result.personal_findings || 0;
+  if (!n || !personalDataActive(result.options)) return null;
+  return { level: 'info', headline: `${formatInt(n)} personal data item(s) were replaced with [EMAIL], [PHONE] or [PERSONAL_NAME] tags`,
+    details: ['Only emails, phone numbers and names that the built-in rules recognise are replaced. Names are found from a starter list and after titles such as "Dr." or "Dear", so detection is incomplete. Review the text before sharing it.'] };
 }
 
 export function barWidths(original, optimized) {
@@ -280,6 +294,7 @@ export function sanitizeSettings(value) {
     task_type: pick(v.task_type, ['auto', 'coding', 'document'], 'auto'),
     sensitive_data: pick(v.sensitive_data, ['skip', 'mask', 'off'], 'skip'),
     protect_code_blocks: typeof v.protect_code_blocks === 'boolean' ? v.protect_code_blocks : true,
+    personal_data: typeof v.personal_data === 'boolean' ? v.personal_data : true,
   };
 }
 

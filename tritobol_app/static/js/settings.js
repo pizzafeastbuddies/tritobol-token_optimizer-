@@ -9,6 +9,7 @@ export function renderSettings() {
   state.tokenizers.forEach((t) => sel.append(h('option', { value: t.id, disabled: !t.available }, t.available ? t.label : `${t.label} — unavailable`)));
   if ([...sel.options].some((o) => o.value === s.tokenizer)) sel.value = s.tokenizer;
   $('set-budget').value = s.budget; $('set-task').value = s.task_type; $('set-sensitive').value = s.sensitive_data; $('set-protect').checked = s.protect_code_blocks;
+  $('set-personal').checked = s.personal_data;
   if ($('set-theme')) $('set-theme').value = currentTheme();
 }
 
@@ -18,7 +19,8 @@ export function initSettings(onChange) {
     err.hidden = b.ok; err.textContent = b.ok ? '' : b.error;
     if (!b.ok) { say('Settings not saved: fix the budget first.', false); return; }
     saveSettings({ tokenizer: $('set-tokenizer').value, budget: b.value == null ? '' : String(b.value), task_type: $('set-task').value,
-      sensitive_data: $('set-sensitive').value, protect_code_blocks: $('set-protect').checked });
+      sensitive_data: $('set-sensitive').value, protect_code_blocks: $('set-protect').checked,
+      personal_data: $('set-personal').checked });
     say('Settings saved in this browser.'); onChange();
   });
   $('btn-reset-settings').addEventListener('click', () => { resetSettings(); renderSettings(); say('Settings reset to defaults.'); onChange(); });

@@ -145,6 +145,7 @@ def run_optimization(req: OptimizeRequest, registry: TokenizerRegistry) -> Dict[
             protect_code_blocks=req.protect_code_blocks,
             task_type=req.task_type,
             sensitive_data=req.sensitive_data,
+            personal_data=req.personal_data,
         )
         result = engine.optimize(req.text, max_tokens=req.max_tokens, warn_on_truncation=False)
     except BudgetTooSmallError as exc:
@@ -194,6 +195,7 @@ def run_optimization(req: OptimizeRequest, registry: TokenizerRegistry) -> Dict[
         if not s.truncated and req.max_tokens >= s.optimized_tokens:
             notes.append("The text already fit within the budget, so no content was cut by the budget.")
     sensitive_hits = sum(1 for seg in result.segments if seg.kind == "sensitive")
+    personal_hits = sum(1 for seg in result.segments if seg.kind == "personal")
     return {
         "text": result.text,
         "tokenizer": {"id": req.tokenizer_id, "label": label},
@@ -203,8 +205,10 @@ def run_optimization(req: OptimizeRequest, registry: TokenizerRegistry) -> Dict[
         "notes": notes,
         "segments": [asdict(seg) for seg in result.segments],
         "sensitive_findings": sensitive_hits,
+        "personal_findings": personal_hits,
         "options": {"task_type": req.task_type, "sensitive_data": req.sensitive_data,
-                    "protect_code_blocks": req.protect_code_blocks},
+                    "protect_code_blocks": req.protect_code_blocks,
+                    "personal_data": req.personal_data},
         "diff": build_diff(req.text, result.text),
         "engine_version": ENGINE_VERSION,
         "elapsed_ms": round((time.perf_counter() - started) * 1000),

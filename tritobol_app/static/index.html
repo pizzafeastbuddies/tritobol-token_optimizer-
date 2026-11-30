@@ -195,6 +195,8 @@
             <p id="sens-hint" class="hint">Pattern-based and incomplete. “Leave untouched” keeps them in the output.</p>
           </div>
           <label class="check"><input type="checkbox" id="opt-protect" checked> Protect fenced code blocks</label>
+          <label class="check"><input type="checkbox" id="opt-personal" checked aria-describedby="personal-hint"> Replace personal data with tags</label>
+          <p id="personal-hint" class="hint">Emails, phone numbers and names become [EMAIL], [PHONE] and [PERSONAL_NAME]. Rule-based and incomplete. “Do not scan” above turns this off too.</p>
           <div class="run-row">
             <button type="button" class="btn btn-primary btn-wide" id="btn-optimize">Optimize</button>
             <button type="button" class="btn btn-ghost" id="btn-cancel" hidden>Cancel</button>
@@ -299,7 +301,8 @@
       <article class="card card-warn">
         <h2>Limits of sensitive-data detection</h2>
         <p>Tritobol looks for credential-shaped text using fixed patterns: well-known key prefixes for about a dozen providers (for example <code>sk-</code>, <code>ghp_</code>, <code>github_pat_</code>, <code>AKIA</code>, <code>AIza</code>, <code>hf_</code>) followed by a long run of key characters; assignments such as <code>password = …</code> or <code>api_key: …</code> with a value of 12+ characters; PEM private-key blocks; and <code>CONFIDENTIAL:</code>, <code>INTERNAL ONLY:</code> or <code>DO NOT DISTRIBUTE:</code> lines and <code>BEGIN/END CONFIDENTIAL</code> blocks.</p>
-        <p><strong>This is not complete secret detection.</strong> Secrets in other formats, short values, secrets written in prose, personal data and anything not matching those patterns will not be found. In “Leave untouched” mode, found values stay in the optimized text; “Replace with [REDACTED]” masks only what was found. Always review text yourself before sharing it.</p>
+        <p><strong>This is not complete secret detection.</strong> Secrets in other formats, short values, secrets written in prose and anything not matching those patterns will not be found. In “Leave untouched” mode, found values stay in the optimized text; “Replace with [REDACTED]” masks only what was found. Always review text yourself before sharing it.</p>
+        <p><strong>Personal data detection is incomplete too.</strong> Emails and phone numbers are found by shape. Names are found only when they appear in a built-in starter list of common first and last names, or directly after a title such as “Dr.”, “Dear” or “my name is”; other names, addresses, ID numbers and anything written in an unusual format will not be found. Found items are replaced with <code>[EMAIL]</code>, <code>[PHONE]</code> or <code>[PERSONAL_NAME]</code> unless you turn this off, and a credential line that you chose to leave untouched is not searched for personal data.</p>
       </article>
     </section>
 
@@ -344,6 +347,7 @@
         <div class="field"><label for="set-task" class="field-label">Strategy</label><select id="set-task"><option value="auto">Auto-detect</option><option value="document">Document</option><option value="coding">Coding</option></select></div>
         <div class="field"><label for="set-sensitive" class="field-label">Credential-looking values</label><select id="set-sensitive"><option value="skip">Leave untouched (skip)</option><option value="mask">Replace with [REDACTED]</option><option value="off">Do not scan</option></select></div>
         <label class="check"><input type="checkbox" id="set-protect"> Protect fenced code blocks</label>
+        <label class="check"><input type="checkbox" id="set-personal"> Replace personal data (emails, phone numbers, names) with tags</label>
         <div class="actions">
           <button type="button" class="btn btn-primary" id="btn-save-settings">Save settings</button>
           <button type="button" class="btn" id="btn-reset-settings">Reset to defaults</button>

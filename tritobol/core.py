@@ -8,9 +8,11 @@ import re
 import sys
 import tokenize
 import unicodedata
+from bisect import bisect_right
 from dataclasses import dataclass
 from typing import List, Literal, Optional, TextIO, Tuple
 
+from .personal_data import EMAIL, PERSONAL_NAME, PHONE, find_personal_data
 from .secrets import SecretScanner
 from .tokenizer import Tokenizer, WindowResult, get_default_tokenizer
 
@@ -64,6 +66,17 @@ def _strict_json_loads(value: str):
     )
 
 
+# Placeholders for personal data start with this prefix while text is trimmed.
+_PERSONAL_MARKER_PREFIX = "TRITOBOLPERSONALDATA"
+
+# Replacement tags for personal-data findings, keyed by detection kind.
+_PERSONAL_TAGS = {
+    PERSONAL_NAME: "[PERSONAL_NAME]",
+    EMAIL: "[EMAIL]",
+    PHONE: "[PHONE]",
+}
+
+
 @dataclass(frozen=True)
 class TrimStats:
     """Counts collected while removing redundant material."""
@@ -76,7 +89,12 @@ class TrimStats:
 
 @dataclass(frozen=True)
 class SegmentLog:
-    """A redaction-safe record of how one input segment was handled."""
+    """A redaction-safe record of how one input segment was handled.
+
+    ``provider`` names what was detected: a credential provider for
+    ``kind="sensitive"`` or a personal-data type (``EMAIL``, ``PHONE``,
+    ``PERSONAL_NAME``) for ``kind="personal"``. It never holds matched text.
+    """
 
     kind: str
     status: str
@@ -178,7 +196,13 @@ class Tritobol:
         and more aggressive document behavior for plain prose.
     sensitive_data:
         ``"skip"`` preserves credential-shaped values, ``"mask"`` replaces
-        them with ``[REDACTED]``, and ``"off"`` disables local scanning.
+        them with ``[REDACTED]``, and ``"off"`` disables all local scanning,
+        including personal-data detection.
+    personal_data:
+        Replace emails, phone numbers and personal names with ``[EMAIL]``,
+        ``[PHONE]`` and ``[PERSONAL_NAME]``. Enabled by default and applied in
+        both ``"skip"`` and ``"mask"`` modes; ``False`` leaves personal data
+        unchanged without affecting credential handling.
     """
 
     def __init__(
@@ -191,6 +215,7 @@ class Tritobol:
         task_type: Literal["auto", "coding", "document"] = "auto",
         sensitive_data: Literal["skip", "mask", "off"] = "skip",
         secret_scanner: Optional[SecretScanner] = None,
+        personal_data: bool = True,
     ) -> None:
         if min_duplicate_chars < 1:
             raise ValueError("min_duplicate_chars must be a positive integer")
@@ -198,6 +223,8 @@ class Tritobol:
             raise ValueError("task_type must be 'auto', 'coding', or 'document'")
         if sensitive_data not in {"skip", "mask", "off"}:
             raise ValueError("sensitive_data must be 'skip', 'mask', or 'off'")
+        if not isinstance(personal_data, bool):
+            raise ValueError("personal_data must be True or False")
         self.tokenizer = (
             tokenizer if tokenizer is not None else get_default_tokenizer()
         )
@@ -207,6 +234,7 @@ class Tritobol:
         self.task_type = task_type
         self.sensitive_data = sensitive_data
         self.secret_scanner = secret_scanner or SecretScanner()
+        self.personal_data = personal_data
 
     def count_tokens(self, text: str) -> int:
         """Count tokens with the configured tokenizer."""
@@ -313,6 +341,17 @@ class Tritobol:
             text,
             segment_logs,
         )
+        personal_tags = [
+            pair for pair in sensitive_values
+            if pair[0].startswith(_PERSONAL_MARKER_PREFIX)
+        ]
+
+        def tokens_of(segment: str) -> int:
+            # Count tokens as the output will read: placeholders become tags.
+            for marker, tag in personal_tags:
+                segment = segment.replace(marker, tag)
+            return self.count_tokens(segment)
+
         protected_blocks: List[Tuple[str, str]] = []
         if self.protect_code_blocks:
             text = self._protect_fenced_code_blocks(
@@ -397,8 +436,8 @@ class Tritobol:
                     kind="prose",
                     status="compressed",
                     detail="Normalized text and removed configured redundant material.",
-                    original_tokens=self.count_tokens(prose_before),
-                    optimized_tokens=self.count_tokens(cleaned),
+                    original_tokens=tokens_of(prose_before),
+                    optimized_tokens=tokens_of(cleaned),
                 )
             )
         else:
@@ -407,8 +446,8 @@ class Tritobol:
                     kind="prose",
                     status="protected",
                     detail="No configured redundant material was found.",
-                    original_tokens=self.count_tokens(prose_before),
-                    optimized_tokens=self.count_tokens(cleaned),
+                    original_tokens=tokens_of(prose_before),
+                    optimized_tokens=tokens_of(cleaned),
                 )
             )
         for marker, optimized in protected_blocks:
@@ -639,7 +678,13 @@ class Tritobol:
         text: str,
         segment_logs: List[SegmentLog],
     ) -> Tuple[str, List[Tuple[str, str]]]:
-        """Locally protect common credential-shaped values without logging them."""
+        """Locally protect credential-shaped values and tag personal data.
+
+        Credential and personal-data findings are merged into one set of
+        non-overlapping spans and applied from the end of the text backwards,
+        so earlier offsets stay valid. Credentials win any overlap. Nothing
+        that was matched is written to ``segment_logs``.
+        """
         if self.sensitive_data == "off":
             return text, []
 
@@ -688,10 +733,55 @@ class Tritobol:
             non_overlapping.append((start, end, provider, match, value))
             last_end = end
 
-        for index, (start, end, provider, match, _) in reversed(
-            list(enumerate(non_overlapping))
+        entries = [
+            (start, end, "secret", provider, match)
+            for start, end, provider, match, _ in non_overlapping
+        ]
+        if self.personal_data:
+            entries.extend(
+                (finding.start, finding.end, "personal", finding.kind, None)
+                for finding in self._personal_findings(text, non_overlapping)
+            )
+            entries.sort(key=lambda item: item[0])
+
+        # Personal data is swapped for a placeholder while the text is trimmed
+        # and for its tag afterwards. Equal matches share a placeholder, so
+        # repeated identical lines are still deduplicated, while lines that
+        # differ only in the personal value are not merged. The prefix does not
+        # occur in the input, so placeholders cannot collide with real text.
+        personal_prefix = _PERSONAL_MARKER_PREFIX
+        while personal_prefix in text:
+            personal_prefix += "X"
+        personal_markers: dict = {}
+
+        for index, (start, end, category, label, match) in reversed(
+            list(enumerate(entries))
         ):
             matched_text = text[start:end]
+            if category == "personal":
+                tag = _PERSONAL_TAGS[label]
+                key = (label, matched_text)
+                marker = personal_markers.get(key)
+                if marker is None:
+                    marker = f"{personal_prefix}{len(personal_markers)}END"
+                    personal_markers[key] = marker
+                    sensitive_values.append((marker, tag))
+                text = text[:start] + marker + text[end:]
+                segment_logs.append(
+                    SegmentLog(
+                        kind="personal",
+                        status="masked",
+                        detail=(
+                            f"Personal data ({label}) detected and replaced with "
+                            f"{tag}; matched content omitted from logs."
+                        ),
+                        original_tokens=self.count_tokens(matched_text),
+                        optimized_tokens=self.count_tokens(tag),
+                        provider=label,
+                    )
+                )
+                continue
+            provider = label
             value = (
                 match.group(4)
                 if match is not None and match.lastindex and match.lastindex >= 4
@@ -719,6 +809,23 @@ class Tritobol:
                 )
             )
         return text, sensitive_values
+
+    @staticmethod
+    def _personal_findings(
+        text: str,
+        secret_spans: List[Tuple[int, int, str, Optional[re.Match], None]],
+    ) -> list:
+        """Personal-data findings that do not overlap any credential span."""
+        starts = [span[0] for span in secret_spans]
+        kept = []
+        for finding in find_personal_data(text):
+            position = bisect_right(starts, finding.start)
+            if position and secret_spans[position - 1][1] > finding.start:
+                continue
+            if position < len(starts) and starts[position] < finding.end:
+                continue
+            kept.append(finding)
+        return kept
 
     def _resolve_task_type(
         self,

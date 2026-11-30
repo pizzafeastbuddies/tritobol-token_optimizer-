@@ -130,6 +130,7 @@ def process_path(
     max_tokens: Optional[int] = None,
     protect_code_blocks: bool = True,
     warn_on_truncation: bool = True,
+    personal_data: bool = True,
 ) -> BatchReport:
     """Optimize one supported text file or a local project tree.
 
@@ -160,6 +161,7 @@ def process_path(
         task_type=task_type,
         sensitive_data=sensitive_data,
         protect_code_blocks=protect_code_blocks,
+        personal_data=personal_data,
     )
     reports: List[FileReport] = []
     for file_path, relative, _rules in files:

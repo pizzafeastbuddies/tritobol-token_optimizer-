@@ -195,7 +195,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--sensitive-data",
         choices=("skip", "mask", "off"),
         default="skip",
-        help="locally protect credential-shaped values, mask them, or disable scanning",
+        help=(
+            "locally protect credential-shaped values, mask them, or disable "
+            "all scanning (including personal-data detection)"
+        ),
+    )
+    parser.add_argument(
+        "--no-personal-data",
+        action="store_true",
+        help=(
+            "do not replace emails, phone numbers and personal names with "
+            "[EMAIL], [PHONE] and [PERSONAL_NAME] (on by default)"
+        ),
     )
     parser.add_argument(
         "--no-gitignore",
@@ -259,6 +270,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             or args.no_protect_code_blocks
             or args.task_type != "auto"
             or args.sensitive_data != "skip"
+            or args.no_personal_data
             or args.no_gitignore
             or args.no_recursive
             or args.report
@@ -293,6 +305,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 max_tokens=args.max_tokens,
                 protect_code_blocks=not args.no_protect_code_blocks,
                 warn_on_truncation=not args.no_warn,
+                personal_data=not args.no_personal_data,
             )
             print(report.summary(), file=sys.stderr)
             for item in report.items:
@@ -321,6 +334,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             protect_code_blocks=not args.no_protect_code_blocks,
             task_type=args.task_type,
             sensitive_data=args.sensitive_data,
+            personal_data=not args.no_personal_data,
         ).optimize(
             text,
             max_tokens=args.max_tokens,

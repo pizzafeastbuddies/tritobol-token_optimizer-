@@ -67,7 +67,11 @@ CASES = (
 
 def run_benchmarks() -> Dict[str, object]:
     """Return token and literal evidence-retention results for fixed fixtures."""
-    optimizer = Tritobol()
+    # These fixtures measure whether trimming keeps designated facts, and some
+    # facts are personal names. Personal-data tagging (on by default) would
+    # rewrite them, so it is switched off here to keep the benchmark about
+    # trimming alone.
+    optimizer = Tritobol(personal_data=False)
     rows = []
     total_original_tokens = 0
     total_optimized_tokens = 0
