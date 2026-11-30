@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { $, clear, h } from './dom.js';
 import { renderDiff } from './diffview.js';
 import {
-  clipForDisplay, codePointLength, downloadFilename, formatInt, formatPercent, savingsSummary, sensitiveSummary, truncationSummary,
+  clipForDisplay, codePointLength, downloadFilename, formatInt, formatPercent, personalDataActive, personalSummary, savingsSummary, sensitiveSummary, truncationSummary,
 } from './lib.js';
 import { saveLocalPrompt, state } from './store.js';
 
@@ -54,10 +54,12 @@ function details(result) {
     h('div', { class: 'card' }, h('h3', {}, 'Run settings'), kv([
       ['Tokenizer', result.tokenizer.label], ['Token budget', result.budget.requested == null ? 'none' : formatInt(result.budget.requested)],
       ['Strategy', result.options.task_type], ['Credential values', result.options.sensitive_data],
+      ['Personal data', personalDataActive(result.options) ? 'replaced with tags' : 'left unchanged'],
       ['Protect code blocks', result.options.protect_code_blocks ? 'yes' : 'no'], ['Engine version', result.engine_version], ['Time', `${formatInt(result.elapsed_ms)} ms`]])));
   if (result.notes.length) root.append(h('div', { class: 'card' }, h('h3', {}, 'Notes'), h('ul', {}, result.notes.map((n) => h('li', {}, n)))));
   const segs = h('div', { class: 'card' }, h('h3', {}, 'Segments'));
   if (result.sensitive_findings) segs.append(h('p', { class: 'hint' }, `${result.sensitive_findings} credential-looking value(s) matched a pattern (values are never shown). Detection is pattern-based and incomplete.`));
+  if (result.personal_findings) segs.append(h('p', { class: 'hint' }, `${result.personal_findings} personal data item(s) were found and tagged (values are never shown). Detection is rule-based and incomplete.`));
   segs.append(h('div', { class: 'table-wrap' }, h('table', {},
     h('thead', {}, h('tr', {}, h('th', {}, 'Kind'), h('th', {}, 'Status'), h('th', {}, 'Detail'), h('th', { class: 'num' }, 'Tokens'))),
     h('tbody', {}, result.segments.map((g) => h('tr', {}, h('td', {}, g.kind + (g.provider ? ` (${g.provider})` : '')), h('td', {}, g.status), h('td', {}, g.detail),
@@ -83,6 +85,8 @@ export function renderResult(result, sourceText, sourceName) {
   banners.append(banner(truncationSummary(result)));
   const sens = sensitiveSummary(result);
   if (sens) banners.append(banner(sens));
+  const personal = personalSummary(result);
+  if (personal) banners.append(banner(personal));
   clear($('result-tiles')).append(...tiles(result));
   clear($('panel-compare')).append(h('div', { class: 'compare' }, pane('Original', sourceText, result.stats.original_tokens), pane('Optimized', result.text, result.stats.optimized_tokens)));
   renderDiff($('panel-diff'), result.diff);
@@ -111,6 +115,8 @@ export function renderResultsPage() {
   banners.append(banner(truncationSummary(result)));
   const sens = sensitiveSummary(result);
   if (sens) banners.append(banner(sens));
+  const personal = personalSummary(result);
+  if (personal) banners.append(banner(personal));
   const diff = h('div', {});
   renderDiff(diff, result.diff);
   clear(page).append(

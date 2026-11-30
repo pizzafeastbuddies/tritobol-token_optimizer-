@@ -39,6 +39,7 @@ class OptimizeRequest:
     task_type: str
     sensitive_data: str
     protect_code_blocks: bool
+    personal_data: bool = True
 
 
 def parse_budget(value: Any) -> Optional[int]:
@@ -103,6 +104,10 @@ def parse_optimize_request(payload: Any) -> OptimizeRequest:
     if not isinstance(protect, bool):
         raise AppError("validation_error", "protect_code_blocks must be true or false.", field="protect_code_blocks")
 
+    personal = payload.get("personal_data", True)
+    if not isinstance(personal, bool):
+        raise AppError("validation_error", "personal_data must be true or false.", field="personal_data")
+
     return OptimizeRequest(
         text=text,
         tokenizer_id=tokenizer_id,
@@ -110,4 +115,5 @@ def parse_optimize_request(payload: Any) -> OptimizeRequest:
         task_type=task_type,
         sensitive_data=sensitive,
         protect_code_blocks=protect,
+        personal_data=personal,
     )

@@ -60,7 +60,7 @@ All responses are JSON. Success: `{"ok": true, ...}`. Failure: `{"ok": false, "e
 | `GET /api/tokenizers` | real tokenizers only: bundled DeepSeek V4.1 Flash + uploaded ones |
 | `POST /api/tokenizers/upload` | multipart `file`: a Hugging Face `tokenizer.json` |
 | `POST /api/load-file` | multipart `file`: UTF-8 text → `{text, filename, bytes, chars}` |
-| `POST /api/optimize` | `{text, tokenizer?, max_tokens?, task_type?, sensitive_data?, protect_code_blocks?}` |
+| `POST /api/optimize` | `{text, tokenizer?, max_tokens?, task_type?, sensitive_data?, protect_code_blocks?, personal_data?}` (`personal_data` is a boolean, default `true`) |
 | `POST /api/export` | `{text, filename?, directory?}` → writes a **new** file |
 
 Error codes: `validation_error`, `input_too_large` (413), `file_error`, `tokenizer_error`, `budget_error`,
@@ -68,7 +68,7 @@ Error codes: `validation_error`, `input_too_large` (413), `file_error`, `tokeniz
 
 `/api/optimize` returns `text`, `stats` (the engine's own numbers: original/optimized tokens and chars, `saved_tokens`,
 `saved_percent`, removed counts, `truncated`, `discarded_tokens`), `budget` (requested, and a **re-count** of the output
-with `verified_within_budget`), `warning` (the engine's text), `notes`, `segments`, `sensitive_findings` (a count only),
+with `verified_within_budget`), `warning` (the engine's text), `notes`, `segments`, `sensitive_findings` and `personal_findings` (counts only),
 `options`, `diff`, `engine_version`, `elapsed_ms`.
 
 ## Tokenizers
@@ -111,8 +111,12 @@ Default export folder: `tritobol_exports\` in the folder where the app was start
 - Limits: 2 MB input (UTF-8 bytes), 25 MB tokenizer file.
 - **Secret detection is pattern-based and incomplete.** It looks for key prefixes of about a dozen providers, `password`/`api_key`-style
   assignments with 12+ character values, PEM private-key blocks and `CONFIDENTIAL:`-style lines. It misses other formats,
-  short values, secrets in prose and personal data. In *Leave untouched* mode found values stay in the output (the UI warns when any
+  short values and secrets in prose. In *Leave untouched* mode found values stay in the output (the UI warns when any
   were found); *Replace with [REDACTED]* masks only what was found.
+- **Personal data replacement is rule-based and incomplete.** Emails and phone numbers are found by shape; names only from a
+  starter list or after a title, `Dear` or `my name is`. Found items are replaced with `[EMAIL]`, `[PHONE]` and `[PERSONAL_NAME]`
+  (on by default; untick *Replace personal data with tags*, or choose *Do not scan*, to keep them). The Segments table lists the
+  detection type only; the Compare and Diff views necessarily show your own input text.
 - The built-in server is Flask's development server — adequate for a single local user, not for exposure to a network.
 
 ## Engine change

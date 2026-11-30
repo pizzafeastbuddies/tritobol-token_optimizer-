@@ -101,10 +101,33 @@ test('history keeps numbers only, is capped and survives corrupt storage', () =>
   assert.equal(L.sessionTotals([]).percent, 0);
 });
 
+test('personalSummary reports counts only, and only when replacement was active', () => {
+  const base = (o = {}) => ({ ...result(o), personal_findings: o.personal ?? 0 });
+  assert.equal(L.personalSummary(base()), null);
+  const s = L.personalSummary({ ...base({ personal: 3 }), options: { sensitive_data: 'skip', personal_data: true } });
+  assert.equal(s.level, 'info');
+  assert.match(s.headline, /3 personal data item\(s\) were replaced with \[EMAIL\], \[PHONE\] or \[PERSONAL_NAME\] tags/);
+  assert.match(s.details.join(' '), /incomplete/);
+  // Switched off, or "Do not scan": nothing is claimed as replaced.
+  assert.equal(L.personalSummary({ ...base({ personal: 3 }), options: { sensitive_data: 'skip', personal_data: false } }), null);
+  assert.equal(L.personalSummary({ ...base({ personal: 3 }), options: { sensitive_data: 'off', personal_data: true } }), null);
+  // Older results without the field still render.
+  assert.equal(L.personalSummary(result()), null);
+});
+
+test('personalDataActive follows both the checkbox and "Do not scan"', () => {
+  assert.equal(L.personalDataActive({ sensitive_data: 'skip', personal_data: true }), true);
+  assert.equal(L.personalDataActive({ sensitive_data: 'mask' }), true); // field absent: default on
+  assert.equal(L.personalDataActive({ sensitive_data: 'skip', personal_data: false }), false);
+  assert.equal(L.personalDataActive({ sensitive_data: 'off', personal_data: true }), false);
+});
+
 test('sanitizeSettings falls back safely', () => {
   assert.deepEqual(L.sanitizeSettings(null), L.DEFAULT_SETTINGS);
   const s = L.sanitizeSettings({ tokenizer: 'x', budget: 'abc', task_type: 'evil', sensitive_data: 'mask', protect_code_blocks: 'yes' });
-  assert.deepEqual(s, { tokenizer: 'x', budget: '', task_type: 'auto', sensitive_data: 'mask', protect_code_blocks: true });
+  assert.deepEqual(s, { tokenizer: 'x', budget: '', task_type: 'auto', sensitive_data: 'mask', protect_code_blocks: true, personal_data: true });
+  assert.equal(L.sanitizeSettings({ personal_data: false }).personal_data, false);
+  assert.equal(L.sanitizeSettings({ personal_data: 'no' }).personal_data, true); // junk falls back to the safe default (on)
 });
 
 const ops = [

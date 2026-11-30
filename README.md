@@ -146,6 +146,31 @@ the scanner. This is a conservative pattern scanner, not a general detector of
 confidential prose, and it is not a substitute for a dedicated secret scanner.
 Sensitive values are never included in segment log details.
 
+## Personal data
+
+Emails, phone numbers and personal names are found locally with
+`tritobol.personal_data.find_personal_data` and replaced by default with
+`[EMAIL]`, `[PHONE]` and `[PERSONAL_NAME]`. This happens in both `"skip"` and
+`"mask"` modes, so a prompt can keep a credential untouched while its personal
+data is tagged. Each replacement adds one `SegmentLog` entry with
+`kind="personal"` and the detection type (`EMAIL`, `PHONE` or `PERSONAL_NAME`)
+in `provider`; the matched text and the unredacted input are never logged.
+
+```python
+Tritobol()                           # personal data replaced (default)
+Tritobol(personal_data=False)        # personal data left unchanged
+Tritobol(sensitive_data="off")       # all local scanning off, personal data included
+```
+
+On the CLI use `--no-personal-data` (or `--sensitive-data off` to disable all
+scanning). Credentials take priority where the two overlap, so a personal
+value inside a credential line that is left untouched in `"skip"` mode stays
+in place. Detection is rule-based and incomplete: names are found only from
+a starter list of common names or after a title, `Dear` or `my name is`;
+phone numbers must look like phone numbers (7 to 15 digits, and short bare
+digit runs such as 8-digit local numbers are not detected); addresses and ID
+numbers are not detected. Review output before sharing it.
+
 ## Quick start
 
 ```python
@@ -270,6 +295,9 @@ tritobol . --output optimized --report optimization-report.json
 
 # Explicitly mask detected credential-shaped values
 tritobol prompt.txt --sensitive-data mask
+
+# Keep emails, phone numbers and names (they are replaced with tags by default)
+tritobol prompt.txt --no-personal-data
 
 # Preview the changes without writing an optimized file
 tritobol prompt.txt --diff

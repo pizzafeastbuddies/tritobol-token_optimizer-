@@ -43,6 +43,7 @@ function showTokenizerStatus() {
 export function applySettingsToForm() {
   const s = state.settings;
   $('opt-budget').value = s.budget; $('opt-task').value = s.task_type; $('opt-sensitive').value = s.sensitive_data; $('opt-protect').checked = s.protect_code_blocks;
+  $('opt-personal').checked = s.personal_data;
   populateTokenizers();
 }
 
@@ -92,6 +93,7 @@ export async function runOptimize() {
     const { result } = await api.optimize({
       text, tokenizer: $('opt-tokenizer').value, max_tokens: budget.value, task_type: $('opt-task').value,
       sensitive_data: $('opt-sensitive').value, protect_code_blocks: $('opt-protect').checked,
+      personal_data: $('opt-personal').checked,
     }, controller.signal);
     setResult(result, text, loadedName);
     renderResult(result, text, loadedName);

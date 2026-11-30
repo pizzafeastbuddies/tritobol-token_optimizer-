@@ -198,6 +198,60 @@ test('credential-looking values produce a visible warning', async () => {
   assert.match($('result-banner').textContent, /credential-looking value\(s\) were found and left in the optimized text/);
 });
 
+const PERSONAL_TEXT = 'Contact John Smith at john@example.com or +1 202-555-0147. His API key is sk-test-example123456.';
+const optimizedPane = () => $('panel-compare').querySelector('pre[aria-label="Optimized text"]');
+const originalPane = () => $('panel-compare').querySelector('pre[aria-label="Original text"]');
+
+test('output view shows [PERSONAL_NAME], [EMAIL] and [PHONE] tags that match the engine result', async () => {
+  const store = await import(STORE);
+  $('opt-sensitive').value = 'skip'; $('opt-personal').checked = true;
+  await optimizeNow(PERSONAL_TEXT);
+  const shown = optimizedPane().textContent;
+  assert.equal(shown, 'Contact [PERSONAL_NAME] at [EMAIL] or [PHONE]. His API key is sk-test-example123456.');
+  assert.equal(shown, store.state.result.text, 'the pane shows the optimizer result unchanged');
+  for (const original of ['John Smith', 'john@example.com', '202-555-0147']) assert.equal(shown.includes(original), false, original);
+  assert.equal(originalPane().textContent, PERSONAL_TEXT, 'the Original pane still shows the user input');
+  assert.match($('result-banner').textContent, /3 personal data item\(s\) were replaced with \[EMAIL\], \[PHONE\] or \[PERSONAL_NAME\] tags/);
+});
+
+test('diagnostic views list detection types but never the matched personal values', async () => {
+  $('opt-sensitive').value = 'mask'; $('opt-personal').checked = true;
+  await optimizeNow(PERSONAL_TEXT);
+  assert.equal(optimizedPane().textContent, 'Contact [PERSONAL_NAME] at [EMAIL] or [PHONE]. His API key is [REDACTED].');
+  const diagnostics = $('panel-details').textContent + $('result-banner').textContent;
+  assert.match($('panel-details').textContent, /personal \(EMAIL\)/);
+  assert.match($('panel-details').textContent, /personal \(PHONE\)/);
+  assert.match($('panel-details').textContent, /personal \(PERSONAL_NAME\)/);
+  assert.match($('panel-details').textContent, /Personal data.*replaced with tags/);
+  for (const original of ['John', 'Smith', 'john@example.com', '202-555-0147', 'sk-test-example123456']) {
+    assert.equal(diagnostics.includes(original), false, `${original} must not appear in diagnostics`);
+  }
+  $('opt-sensitive').value = 'skip';
+});
+
+test('unticking "Replace personal data" leaves personal data unchanged and hides the claim', async () => {
+  const store = await import(STORE);
+  $('opt-sensitive').value = 'skip'; $('opt-personal').checked = false;
+  await optimizeNow(PERSONAL_TEXT);
+  assert.equal(optimizedPane().textContent, PERSONAL_TEXT);
+  assert.equal(optimizedPane().textContent, store.state.result.text);
+  assert.doesNotMatch($('result-banner').textContent, /personal data item/);
+  assert.match($('panel-details').textContent, /Personal data.*left unchanged/);
+  $('opt-personal').checked = true;
+});
+
+test('personal-data checkbox is a persisted setting that defaults to on', async () => {
+  await go('settings');
+  assert.equal($('set-personal').checked, true);
+  $('set-personal').checked = false; $('btn-save-settings').click();
+  assert.equal(JSON.parse(localStorage.getItem('tritobol.settings.v1')).personal_data, false);
+  assert.equal($('opt-personal').checked, false);
+  assert.equal(JSON.stringify({ ...localStorage }).includes('john@example.com'), false);
+  $('btn-reset-settings').click();
+  assert.equal($('opt-personal').checked, true);
+  assert.equal($('set-personal').checked, true);
+});
+
 test('user text is rendered as text, never as HTML', async () => {
   $('opt-sensitive').value = 'skip';
   await optimizeNow('<img src=x onerror="window.__pwned=1"> <script>window.__pwned=2</script> hello hello hello');
