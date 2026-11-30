@@ -481,6 +481,25 @@ On Windows, you can instead double-click `start.bat` (Python 3.10+ required).
 The app binds to `127.0.0.1` and uses Flask's development server; it is for
 local use only.
 
+### Try the app with a test account
+
+After the app starts, click the **Get Started** button. A sign-up bar opens.
+Enter the details below. You can use them to create an account, or to sign in
+if the account already exists.
+
+| Field | Value |
+| --- | --- |
+| Full Name | `onlyfortest` |
+| Email | `onlyfortest@tritobol.com` |
+| Password | `Thisisonlyfortest0` |
+
+This is a test account for trying the app only. Do not use this password
+anywhere else, and do not store real personal data in it.
+
+Tritobol is local-first and has a results export function. The app is designed
+to feel like a real web app first, because the hackathon time is too short to
+finish the SQL-related functions.
+
 ### Deployment status
 
 Public deployment, including Netlify deployment, is not ready and is deferred.
